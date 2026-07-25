@@ -1,0 +1,12 @@
+{
+  "name": "audio-clipper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cut audio recordings into clips, entirely in the browser. No server, no upload, no dependencies.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "inspect": "node tools/inspect.js",
+    "serve": "python3 -m http.server 8765 --bind 127.0.0.1"
+  },
+  "license": "MIT"
+}

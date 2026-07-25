@@ -1,0 +1,14 @@
+{
+  "name": "Audio Clipper",
+  "short_name": "Clipper",
+  "description": "Cut audio recordings into clips. Everything happens on your device.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1115",
+  "theme_color": "#0f1115",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

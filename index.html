@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Audio Clipper</title>
+<meta name="description" content="Cut audio recordings into clips. Everything happens on your device.">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clipper">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root {
+    --bg: #f7f8fa;
+    --panel: #ffffff;
+    --panel-2: #f0f2f6;
+    --line: #dfe3ea;
+    --text: #14171c;
+    --muted: #5d6673;
+    --accent: #2f6df6;
+    --accent-text: #ffffff;
+    --ok: #0f8a4a;
+    --warn: #9a6400;
+    --warn-bg: #fff6e0;
+    --err: #c2321f;
+    --err-bg: #fdecea;
+    --radius: 14px;
+    --tap: 48px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1e222b;
+      --line: #2b3140;
+      --text: #e8ecf3;
+      --muted: #97a1b2;
+      --accent: #4d84ff;
+      --accent-text: #08101f;
+      --ok: #4ade80;
+      --warn: #f0b429;
+      --warn-bg: #2b2410;
+      --err: #ff7a6b;
+      --err-bg: #2e1613;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    padding: 0 16px calc(48px + env(safe-area-inset-bottom));
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    max-width: 720px;
+    margin-inline: auto;
+    overflow-wrap: break-word;
+  }
+
+  header { padding: 28px 0 8px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+  header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+  section {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-top: 16px;
+  }
+  section[hidden] { display: none; }
+
+  h2 {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--muted);
+    margin: 0 0 14px;
+    font-weight: 600;
+  }
+
+  button, .btn {
+    font: inherit;
+    font-weight: 550;
+    min-height: var(--tap);
+    padding: 0 18px;
+    border-radius: 11px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: filter 0.12s ease, opacity 0.12s ease;
+  }
+  button:active, .btn:active { filter: brightness(0.93); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button:focus-visible, .btn:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .primary {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: transparent;
+    width: 100%;
+    font-size: 1.02rem;
+  }
+
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 auto; }
+
+  /* ---- file picking ---- */
+  #drop {
+    border: 2px dashed var(--line);
+    border-radius: var(--radius);
+    padding: 30px 18px;
+    text-align: center;
+    cursor: pointer;
+    display: block;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  #drop.over { border-color: var(--accent); background: var(--panel-2); }
+  #drop strong { display: block; font-size: 1.05rem; margin-bottom: 4px; }
+  #drop span { color: var(--muted); font-size: 0.87rem; }
+  #file { display: none; }
+
+  /* ---- source facts ---- */
+  dl.facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 16px;
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  dl.facts dt { color: var(--muted); }
+  dl.facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+  .badge {
+    display: inline-block;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ok) 16%, transparent);
+    color: var(--ok);
+  }
+
+  .note {
+    font-size: 0.86rem;
+    padding: 10px 12px;
+    border-radius: 10px;
+    margin-top: 10px;
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .note.error { background: var(--err-bg); color: var(--err); }
+
+  /* ---- player ---- */
+  audio { width: 100%; margin-bottom: 12px; }
+  .marker {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.88rem;
+    color: var(--muted);
+    margin-top: 10px;
+    min-height: 1.5em;
+  }
+  .marker b { color: var(--text); font-weight: 600; }
+
+  /* ---- timestamps ---- */
+  textarea {
+    width: 100%;
+    min-height: 132px;
+    font: 16px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    padding: 12px;
+    border-radius: 11px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    resize: vertical;
+  }
+  .hint { font-size: 0.83rem; color: var(--muted); margin: 10px 0 0; }
+  .hint code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--panel-2);
+    padding: 1px 5px;
+    border-radius: 5px;
+    font-size: 0.95em;
+  }
+
+  /* ---- parsed preview + results ---- */
+  ol.list { list-style: none; margin: 12px 0 0; padding: 0; }
+  ol.list li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 12px;
+    border-radius: 10px;
+    background: var(--panel-2);
+    margin-bottom: 8px;
+    font-size: 0.9rem;
+  }
+  ol.list li.bad { background: var(--err-bg); color: var(--err); }
+  .idx {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-size: 0.8rem;
+    min-width: 1.7em;
+  }
+  .grow { flex: 1; min-width: 0; }
+  .name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { color: var(--muted); font-size: 0.81rem; font-variant-numeric: tabular-nums; }
+  li.bad .meta { color: inherit; opacity: 0.9; }
+  .dl {
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 0.86rem;
+    flex: 0 0 auto;
+  }
+
+  .clip-audio { width: 100%; margin-top: 8px; height: 36px; }
+
+  progress {
+    width: 100%;
+    height: 8px;
+    margin-top: 14px;
+    accent-color: var(--accent);
+  }
+  .status { font-size: 0.87rem; color: var(--muted); margin-top: 8px; text-align: center; }
+
+  footer {
+    margin-top: 28px;
+    text-align: center;
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Audio Clipper</h1>
+  <p>Pick a recording, say which parts to keep, download the clips.</p>
+</header>
+
+<section id="step-file">
+  <h2>1 · Recording</h2>
+  <label id="drop" for="file">
+    <strong>Choose a recording</strong>
+    <span>WAV or MP3 &middot; nothing is uploaded</span>
+  </label>
+  <input type="file" id="file" accept="audio/*,.wav,.mp3,.wave">
+  <div id="loading" class="status" hidden></div>
+  <div id="file-error" class="note error" hidden></div>
+</section>
+
+<section id="step-info" hidden>
+  <h2>2 · What we found</h2>
+  <dl class="facts" id="facts"></dl>
+  <div id="warnings"></div>
+</section>
+
+<section id="step-player" hidden>
+  <h2>3 · Find your marks <span style="text-transform:none;letter-spacing:0;font-weight:400">(optional)</span></h2>
+  <audio id="player" controls preload="metadata"></audio>
+  <div class="row">
+    <button type="button" id="mark-in">Mark start</button>
+    <button type="button" id="mark-out">Mark end</button>
+  </div>
+  <div class="marker" id="marker">Play the recording, then mark the start and end of a clip.</div>
+</section>
+
+<section id="step-times" hidden>
+  <h2>4 · Parts to keep</h2>
+  <textarea id="times" spellcheck="false" autocapitalize="off" autocorrect="off"
+    placeholder="00:01:20 - 00:02:45  Cold open&#10;5:10 - 6:30&#10;12:00 - 14:15  Best bit"></textarea>
+  <p class="hint">
+    One range per line. <code>1:20 - 2:45</code>, <code>00:01:20.5 → 00:02:45</code> and plain
+    seconds all work. Add a few words after the range to name the clip.
+  </p>
+  <ol class="list" id="preview"></ol>
+  <button type="button" class="primary" id="cut" style="margin-top:14px" disabled>Cut clips</button>
+  <progress id="progress" hidden></progress>
+  <div class="status" id="progress-label" hidden></div>
+</section>
+
+<section id="step-results" hidden>
+  <h2>5 · Your clips</h2>
+  <ol class="list" id="results"></ol>
+  <button type="button" class="primary" id="zip" style="margin-top:6px">Download all as .zip</button>
+</section>
+
+<footer>
+  Your audio never leaves this device — there is no server.<br>
+  Cuts are lossless: the original audio is copied, never re-encoded.
+</footer>
+
+<script src="lib/timestamps.js"></script>
+<script src="lib/wav.js"></script>
+<script src="lib/mp3.js"></script>
+<script src="lib/zip.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
